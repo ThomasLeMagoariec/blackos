@@ -23,6 +23,20 @@ void* memcpy( void* destination, const void* source, size_t size ) {
     return destination;
 }
 
+void* memset(void *ptr, int c, size_t n)
+{
+	int i;
+
+	i = 0;
+	while (i < n)
+	{
+		((int*)ptr)[i] = c;
+		i++;
+	}
+
+	return ptr;
+}
+
 int strcmp(const char* s1, const char* s2)
 {
     while (*s1 && *s1 == *s2) {
@@ -91,4 +105,48 @@ char* strdup(char *src)
         *p++ = *src++;
     *p = '\0';
     return str;
+}
+
+const char* strchr(const char *str, char chr)
+{
+	if (str == NULL)
+		return NULL;
+
+	while (*str)
+	{
+		if (*str == chr)
+			return str;
+		str++;
+	}
+
+	return NULL;
+}
+
+char *strcpy(char *dst, const char *src)
+{
+	char	*d;
+	int		i;
+
+	d = dst;
+	i = 0;
+	while (*src)
+	{
+		dst[i] = src[i];
+		src++;
+		dst++;
+	}
+	*dst = '\0';
+	return (d);
+
+}
+
+int strlen(char *str)
+{
+	int i;
+
+	i = 0;
+	while (str[i])
+		i++;
+
+	return (i);
 }

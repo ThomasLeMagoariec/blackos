@@ -208,9 +208,8 @@ Allocator::Allocator()
 {    
 }
 
-bool Allocator::Initialize(uint64_t blockSize, const Region regions[], size_t regionCount) 
+bool Allocator::Initialize(uint64_t blockSize, const Region regions[], size_t regionCount)
 {
-    dbg_printf("REGION COUNT: %d\n", regionCount);
     if (blockSize == 0) {
         return false;
     }
@@ -232,12 +231,12 @@ bool Allocator::Initialize(uint64_t blockSize, const Region regions[], size_t re
 
     for (size_t i = 0; i < regionCount; i++)
     {
-        if (regions[i].Type == RegionType::Free) 
+        if (regions[i].Type == RegionType::Free)
         {
             tempRegions[i].Base = ToBlockRoundUp(regions[i].Base);
             tempRegions[i].Size = regions[i].Size / blockSize;
         }
-        else 
+        else
         {
             tempRegions[i].Base = ToBlock(regions[i].Base);
             tempRegions[i].Size = DivRoundUp(regions[i].Size, blockSize);
@@ -246,14 +245,10 @@ bool Allocator::Initialize(uint64_t blockSize, const Region regions[], size_t re
 
     }
 
-    dbg_printf("REGION COUNT: %d\n", regionCount);
-
     FixOverlappingRegions(tempRegions, regionCount);
 
-    dbg_printf("REGION COUNT: %d\n", regionCount);
-
     return InitializeImpl(tempRegions, regionCount);
-    
+
 }
 
 void Allocator::DetermineMemoryRange(const Region regions[], size_t regionCount)
@@ -279,9 +274,7 @@ void Allocator::DetermineMemoryRange(const Region regions[], size_t regionCount)
 
 void Allocator::FixOverlappingRegions(RegionBlocks regions[], size_t& regionCount)
 {
-    dbg_printf("REGION COUNT: %d\n", regionCount);
     insertion_sort(regions, regionCount, RegionCompare());
-    dbg_printf("REGION COUNT: %d\n", regionCount);
 
     for (size_t i = 0; i < regionCount; i++)
     {
@@ -346,8 +339,6 @@ void Allocator::FixOverlappingRegions(RegionBlocks regions[], size_t& regionCoun
             }
         }
     }
-
-    dbg_printf("REGION COUNT: %d\n", regionCount);
 
 }
 

@@ -1,87 +1,73 @@
 #include "kernel.hpp"
 #include "dbg_stdio.h"
+#include "disk.h"
+#include "fat.h"
+#include "io.h"
 #include "irq.h"
+#include "isr.h"
 #include "keyboard.hpp"
 #include "memory.hpp"
+#include "pic.h"
 #include "shell.hpp"
 #include "vga.h"
-#include "time.hpp"
 #include "video.h"
 
-
-void irq_keyboard(Registers* regs) {
+static void irq_keyboard(Registers* regs) {
+    (void)regs;
     kb_handle_scancode(i686_IRQ_GetBuffer());
 }
 
-void kernel_main(uint32_t magic, struct multiboot_info* mbi) {
-    HAL_Initialize();
-    mem_ctx ctx = mem_Initialize(mbi);
-	timer_init();
+static void list_root(DISK* disk) {
+    printf("Available files:\n");
+    FAT_File* root = FAT_Open(disk, "/");
+    if (!root) return;
 
-    int *ptr = (int *)malloc(20);
+    FAT_DirectoryEntry entry;
+    while (FAT_ReadEntry(disk, root, &entry)) {
+        if (entry.Name[0] == 0x00) break;
+        if ((uint8_t)entry.Name[0] == 0xE5) continue;
+        if ((entry.Attributes & FAT_ATTRIBUTE_LFN) == FAT_ATTRIBUTE_LFN) continue;
+        if (entry.Attributes & FAT_ATTRIBUTE_VOLUME_ID) continue;
 
-    for (int i = 0; i < 20; ++i)
-        ptr[i] = i;
-    printf("first element: %d\n", ptr[0]);
-
-    ptr = (int*)realloc(ptr, 40);
-    if (ptr) {
-        for (int i = 20; i < 40; ++i)
-            ptr[i] = i;
-        printf("after grow element 30: %d\n", ptr[30]);
+        printf("  ");
+        for (int i = 0; i < 8 && entry.Name[i] != ' '; i++) putc(entry.Name[i]);
+        if (entry.Name[8] != ' ') {
+            putc('.');
+            for (int i = 8; i < 11 && entry.Name[i] != ' '; i++) putc(entry.Name[i]);
+        }
+        if (entry.Attributes & FAT_ATTRIBUTE_DIRECTORY) putc('/');
+        putc('\n');
     }
-
-    free(ptr);
-
-    if (!(mbi->flags & (1 << 12))) {
-        dbg_printf("no frame buffer mes couilles");
-    }
-
-
-    /*
-    BuddyAllocator* alloc = new BuddyAllocator();
-    //BuddyAllocator::Initialize(4096, new_regions, region_count);
-    alloc->Initialize(4096, new_regions, region_count);
-    */
-
-
-    kb_init();
-
-    i686_IRQ_RegisterHandler(1, irq_keyboard);
-
-    register_kbevent(shell_kb_event);
-    register_kbevent(kb_main_event);
-	register_timeevent(timer_main_event);
-    
-
-    vga_initialize();
-
-    printf("Hello, World!\n");
-
-    /*
-    video_init(mbi);
-    video_putpixel(0, 0, 4);
-    fill_screen(mbi, 14);
-    */
-
-    printf("> ");
-    //vga_print_color("*", RED, RED);
-
-
-
-    /*
-    game_init();
-    game_draw(10, 10, (enum VGA_COLOR)RED);
-    game_fill((enum VGA_COLOR)MAGENTA);
-    game_draw_text(30, 5, (enum VGA_COLOR)RED, "Test.");
-
-    game_draw_rect(5, 5, 15, 5, 15, 15, 5, 15, (enum VGA_COLOR)BLUE);
-
-    game_draw_circle(40, 20, 3, (enum VGA_COLOR)BLUE);
-    game_draw_circle(46, 20, 3, (enum VGA_COLOR)BLUE);
-    game_draw_rect(42, 7, 44, 7, 44, 20, 42, 20, (enum VGA_COLOR)BLUE);
-    */
-
-    while (1); // hang
+    FAT_Close(root);
 }
 
+void kernel_main(uint32_t magic, struct multiboot_info* mbi) {
+	i686_disableInterrupts();
+    HAL_Initialize();
+
+	DISK disk;
+	if (!DISK_initialize(&disk, 0x80))
+	{
+		printf("DISK INIT FAIL\n");
+		i686_Panic();
+	}
+
+	if (!mem_Initialize(mbi))
+		i686_Panic();
+	if (!FAT_intialize(&disk))
+		i686_Panic();
+    vga_initialize();
+    printf("ATA/FAT initialization complete\n");
+
+    list_root(&disk);
+
+    kb_init();
+    i686_IRQ_RegisterHandler(1, irq_keyboard);
+    register_kbevent(kb_main_event);
+    register_kbevent(shell_kb_event);
+    i686_PIC_Unmask(1);
+    i686_enableInterrupts();
+    printf("\n> ");
+
+    while (1); // shell runs via IRQ
+}

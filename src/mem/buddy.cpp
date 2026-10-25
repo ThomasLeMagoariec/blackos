@@ -1,6 +1,6 @@
 #include "buddy.hpp"
 #include "../math/math.hpp"
-#include "../stdio.h"
+#include "../string.h"
 #include "../dbg_stdio.h"
 
 BuddyAllocator::BuddyAllocator()

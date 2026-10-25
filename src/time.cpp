@@ -1,12 +1,12 @@
 #include "time.hpp"
 #include "io.h"
-#include "irq.h"
-#include "memory.hpp"
 #include "stdio.h"
+#include "memory.hpp"
+#include <stddef.h>
 
 time_ctx t_ctx;
 
-void register_timeevent(time_event event) {
+void	register_timeevent(time_event event) {
     int num = t_ctx.numHandlers == 0 ? 1 : t_ctx.numHandlers;
 
     t_ctx.handlers = (time_event*)realloc(t_ctx.handlers, sizeof(time_event) * num);
@@ -24,6 +24,13 @@ void	timer_main_event() {
     for (int i = 0; i < t_ctx.numHandlers; i++) {
         t_ctx.handlers[i]();
     }
+}
+
+void	handle_event()
+{
+	for (int i = 0; i < t_ctx.numHandlers; i++) {
+		t_ctx.handlers[i]();
+	}
 }
 
 void	timer_phase(int hz) {

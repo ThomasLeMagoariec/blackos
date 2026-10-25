@@ -20,7 +20,8 @@ typedef struct {
 } time_ctx;
 
 void	timer_init();
-void register_timeevent(time_event event);
+void	register_timeevent(time_event event);
 void	timer_main_event();
+void	handle_event();
 
 #endif  // TIME_H

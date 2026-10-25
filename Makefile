@@ -18,6 +18,7 @@ C_OBJS := $(patsubst $(SRC_DIR)/%.c,$(BUILD_DIR)/%.o,$(C_SOURCES))
 ASM_OBJS := $(patsubst $(SRC_DIR)/%.asm,$(BUILD_DIR)/%.o,$(ASM_SOURCES))
 KERNEL_BIN := $(BUILD_DIR)/kernel.bin
 ISO := $(BUILD_DIR)/kernel.iso
+DISK_IMAGE := $(BUILD_DIR)/disk.img
 
 # Compiler flags
 CXXFLAGS := -m32 -ffreestanding -nostdlib -fno-pie -fno-pic -fno-exceptions -fno-rtti -mno-sse -mno-sse2 -mno-mmx -msoft-float
@@ -68,8 +69,16 @@ $(ISO): $(KERNEL_BIN)
 	'}' > $(GRUB_DIR)/grub.cfg
 	grub-mkrescue -o $(ISO) $(ISO_DIR)
 
-run: $(ISO)
-	qemu-system-i386 -cdrom $(ISO) -m 6G -debugcon stdio -vga vmware
+$(DISK_IMAGE):
+	dd if=/dev/zero of=$(DISK_IMAGE) bs=1M count=16
+	mkfs.fat -F 12 $(DISK_IMAGE)
+
+run: $(ISO) $(DISK_IMAGE)
+	qemu-system-i386 \
+		-cdrom $(ISO) \
+		-drive file=$(DISK_IMAGE),format=raw,if=ide,index=0,media=disk \
+		-boot order=d \
+		-m 6G -debugcon stdio -vga vmware
 
 clean:
 	rm -rf $(BUILD_DIR)

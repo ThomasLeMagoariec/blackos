@@ -76,10 +76,10 @@ void i686_PIC_Configure(uint8_t offsetPic1, uint8_t offsetPic2)
     i686_outb(PIC2_DATA_PORT, PIC_ICW4_8086);
     i686_iowait();
 
-    // clear data registers
-    i686_outb(PIC1_DATA_PORT, 0);
+    // Keep hardware IRQs masked until individual handlers are ready.
+    i686_outb(PIC1_DATA_PORT, 0xFF);
     i686_iowait();
-    i686_outb(PIC2_DATA_PORT, 0);
+    i686_outb(PIC2_DATA_PORT, 0xFF);
     i686_iowait();
 }
 

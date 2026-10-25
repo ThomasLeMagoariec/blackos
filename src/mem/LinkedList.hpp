@@ -1,4 +1,5 @@
 #include "allocator.hpp"
+#include "../string.h"
 
 #define STATIC_POOL_SIZE 256
 

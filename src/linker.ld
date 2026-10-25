@@ -4,6 +4,7 @@ ENTRY(start)
 SECTIONS
 {
     . = 1M;
+    _kernel_start = .;
 
     .text : {
         *(.multiboot)
@@ -16,5 +17,7 @@ SECTIONS
         *(.bss*)
         *(COMMON)
     }
+
+    _kernel_end = .;
 }
 

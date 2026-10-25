@@ -14,10 +14,20 @@ i686_inb:
     in al, dx
     ret
 
+global i686_inw
+i686_inw:
+    [bits 32]
+    mov dx, [esp + 4]
+    xor eax, eax
+    in ax, dx
+    ret
+
 global i686_Panic
 i686_Panic:
     cli
+.halt:
     hlt
+    jmp .halt
 
 global i686_enableInterrupts
 i686_enableInterrupts:
