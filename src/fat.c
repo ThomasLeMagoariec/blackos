@@ -8,6 +8,7 @@
 static FAT_Data *g_Data;
 static uint8_t			*g_Fat = NULL;
 static uint32_t		g_DataSectionLba;
+static DISK			*g_Disk = NULL;
 
 #define MIN(min_a,min_b) (min_a < min_b) ? min_a : min_b
 
@@ -20,18 +21,20 @@ uint32_t align(uint32_t number, uint32_t alignTo)
 	return (rem > 0) ? (number + alignTo - rem) : number;
 }
 
-bool FAT_ReadBootSector(DISK* disk)
+static bool FAT_ReadBootSector(void)
 {
-	return DISK_ReadSectors(disk, 0, 1, g_Data->BS.BootSectorBytes);
+	return DISK_ReadSectors(g_Disk, 0, 1, g_Data->BS.BootSectorBytes);
 }
 
-bool FAT_ReadFat(DISK* disk)
+static bool FAT_ReadFat(void)
 {
-	return DISK_ReadSectors(disk, g_Data->BS.BootSector.ReservedSectors, g_Data->BS.BootSector.SectorsPerFat, g_Fat);
+	return DISK_ReadSectors(g_Disk, g_Data->BS.BootSector.ReservedSectors, g_Data->BS.BootSector.SectorsPerFat, g_Fat);
 }
 
 bool FAT_intialize(DISK *disk)
 {
+	g_Disk = disk;
+
 	g_Data = (FAT_Data*)malloc(sizeof(FAT_Data));
 	if (!g_Data)
 	{
@@ -39,7 +42,7 @@ bool FAT_intialize(DISK *disk)
 		return false;
 	}
 
-	if (!FAT_ReadBootSector(disk))
+	if (!FAT_ReadBootSector())
 	{
 		printf("FAT: failed to read boot sector\n");
 		return false;
@@ -55,7 +58,7 @@ bool FAT_intialize(DISK *disk)
 		return false;
 	}
 
-	if  (!FAT_ReadFat(disk))
+	if  (!FAT_ReadFat())
 	{
 
 		printf("FAT: Failed to read FAT.\n");
@@ -75,7 +78,7 @@ bool FAT_intialize(DISK *disk)
 	g_Data->RootDirectory.Public.Position = 0;
 	g_Data->RootDirectory.Public.Size = sizeof(FAT_DirectoryEntry) * g_Data->BS.BootSector.DirEntryCount;
 
-	if (!DISK_ReadSectors(disk, rootDirLba, 1, g_Data->RootDirectory.Buffer))
+	if (!DISK_ReadSectors(g_Disk, rootDirLba, 1, g_Data->RootDirectory.Buffer))
 	{
 		printf("FAT: Failed to read RootDirectory.\n");
 		free(g_Fat);
@@ -97,7 +100,7 @@ uint32_t FAT_ClusterToLba(uint32_t cluster)
 	return g_DataSectionLba  + (cluster - 2) * g_Data->BS.BootSector.SectorsPerCluster;
 }
 
-FAT_File *FAT_OpenEntry(DISK *disk, FAT_DirectoryEntry *entry)
+FAT_File *FAT_OpenEntry(FAT_DirectoryEntry *entry)
 {
 	int handle = -1;
 
@@ -114,16 +117,16 @@ FAT_File *FAT_OpenEntry(DISK *disk, FAT_DirectoryEntry *entry)
 	}
 
 	FAT_FileData *fd = &g_Data->OpenedFiles[handle];
-	
+
 	fd->Public.Handle = handle;
 	fd->Public.IsDirectory = (entry->Attributes & FAT_ATTRIBUTE_DIRECTORY) != 0;
 	fd->Public.Position = 0;
-	fd->Public.Size = 0;
+	fd->Public.Size = entry->Size;
 	fd->FirstCluster = entry->FirstClusterLow + ((uint32_t)entry->FirstClusterHigh << 16);
 	fd->CurrentCluster = fd->FirstCluster;
 	fd->CurrentSectorInCluster = 0;
 
-	if (!DISK_ReadSectors(disk, FAT_ClusterToLba(fd->CurrentCluster), 1, fd->Buffer))
+	if (!DISK_ReadSectors(g_Disk, FAT_ClusterToLba(fd->CurrentCluster), 1, fd->Buffer))
 	{
 		printf("FAT: failed to read file.\n");
 		return NULL;
@@ -144,7 +147,7 @@ uint32_t FAT_NextCluster(uint32_t currentCluster)
 		return (*(uint16_t*)(g_Fat + fatIndex)) >> 4;
 }
 
-uint32_t FAT_Read(DISK* disk, FAT_File *file, uint32_t byteCount, void *out)
+uint32_t FAT_Read(FAT_File *file, uint32_t byteCount, void *out)
 {
 
 	FAT_FileData *fd = (file->Handle == ROOT_DIRECTORY_HANDLE) ? &g_Data->RootDirectory : &g_Data->OpenedFiles[file->Handle];
@@ -166,7 +169,7 @@ uint32_t FAT_Read(DISK* disk, FAT_File *file, uint32_t byteCount, void *out)
 			if (fd->Public.Handle == ROOT_DIRECTORY_HANDLE)
 			{
 				++fd->CurrentCluster;
-				if (!DISK_ReadSectors(disk, fd->CurrentCluster, 1, fd->Buffer))
+				if (!DISK_ReadSectors(g_Disk, fd->CurrentCluster, 1, fd->Buffer))
 				{
 					printf("FAT: read error.");
 					break;
@@ -187,7 +190,7 @@ uint32_t FAT_Read(DISK* disk, FAT_File *file, uint32_t byteCount, void *out)
 					break;
 				}
 
-				if (!DISK_ReadSectors(disk, FAT_ClusterToLba(fd->CurrentCluster) + fd->CurrentSectorInCluster, 1, fd->Buffer))
+				if (!DISK_ReadSectors(g_Disk, FAT_ClusterToLba(fd->CurrentCluster) + fd->CurrentSectorInCluster, 1, fd->Buffer))
 				{
 					printf("FAT: read error.");
 					break;
@@ -201,7 +204,7 @@ uint32_t FAT_Read(DISK* disk, FAT_File *file, uint32_t byteCount, void *out)
 }
 
 
-FAT_File *FAT_Open(DISK *disk, const char *path)
+FAT_File *FAT_Open(const char *path)
 {
 	char name[MAX_PATH_SIZE];
 
@@ -210,6 +213,8 @@ FAT_File *FAT_Open(DISK *disk, const char *path)
 
 	FAT_File *current = &g_Data->RootDirectory.Public;
 	bool isLast = false;
+	FAT_DirectoryEntry *entry = malloc(sizeof(FAT_DirectoryEntry));
+
 
 	while (*path) {
 		isLast = false;
@@ -229,18 +234,19 @@ FAT_File *FAT_Open(DISK *disk, const char *path)
 			isLast = true;
 		}
 
-		FAT_DirectoryEntry entry;
-		if (FAT_FindFile(disk, current, name, &entry))
+		FAT_DirectoryEntry *entry = malloc(sizeof(FAT_DirectoryEntry));
+
+		if (FAT_FindFile(current, name, entry))
 		{
 			FAT_Close(current);
 
-			if (!isLast && (entry.Attributes & FAT_ATTRIBUTE_DIRECTORY) == 0)
+			if (!isLast && (entry->Attributes & FAT_ATTRIBUTE_DIRECTORY) == 0)
 			{
 				printf("FAT: %s is not a directory.", name);
 				return NULL;
 			}
 
-			current = FAT_OpenEntry(disk, &entry);
+			current = FAT_OpenEntry(entry);
 		}
 		else
 		{
@@ -248,14 +254,16 @@ FAT_File *FAT_Open(DISK *disk, const char *path)
 			printf("FAT: %s not found", name);
 			return NULL;
 		}
+		free(entry);
 	}
+
 
 	return current;
 }
 
-bool FAT_ReadEntry(DISK *disk, FAT_File *file, FAT_DirectoryEntry *entryOut)
+bool FAT_ReadEntry(FAT_File *file, FAT_DirectoryEntry *entryOut)
 {
-	return FAT_Read(disk, file, sizeof(FAT_DirectoryEntry), entryOut) == sizeof(FAT_DirectoryEntry);
+	return FAT_Read(file, sizeof(FAT_DirectoryEntry), entryOut) == sizeof(FAT_DirectoryEntry);
 }
 
 void FAT_Close(FAT_File *file)
@@ -271,32 +279,51 @@ void FAT_Close(FAT_File *file)
 	}
 }
 
-bool FAT_FindFile(DISK *disk, FAT_File *file, const char *name, FAT_DirectoryEntry *entryOut)
+bool FAT_FindFile(FAT_File *file, const char *name, FAT_DirectoryEntry *entryOut)
 {
 	char fatName[11];
 	const char *ext;
-	FAT_DirectoryEntry entry;
+	FAT_DirectoryEntry *entry = malloc(sizeof(FAT_DirectoryEntry));
 
 	memset(fatName, ' ', sizeof(fatName));
-	
-	ext = strchr(name, '.');
+
+	ext = strchr(name, '.') + 1;
 	if (ext == NULL)
 		ext = name + sizeof(fatName);
 
 	for (int i = 0; i < 8 && name + i < ext; i++)
-		fatName[i] = toupper(name[i]);
+	{
+		if (isalpha(name[i]))
+			fatName[i] = toupper(name[i]);
+	}
 
 	for (int i = 0; i < 3 && ext[i]; i++)
 		fatName[i + 8] = ext[i];
 
-	while (FAT_ReadEntry(disk, file, &entry))
+	printf("\nfatName: %s\n", fatName);
+	while (FAT_ReadEntry(file, entry))
 	{
-		if (memcmp(fatName, entry.Name, 11) == 0)
+		if (memcmp(fatName, entry->Name, 11) == 0)
 		{
-			*entryOut = entry;
+			*entryOut = *entry;
 			return true;
 		}
 	}
-	
+	free(entry);
+
 	return false;
+}
+
+bool fs_read_block(uint32_t lba, uint16_t count, void *out)
+{
+	if (!g_Disk)
+		return false;
+	return DISK_ReadSectors(g_Disk, lba, count, out);
+}
+
+bool fs_write_block(uint32_t lba, uint16_t count, const void *in)
+{
+	if (!g_Disk)
+		return false;
+	return DISK_WriteSectors(g_Disk, lba, count, (void *)in);
 }

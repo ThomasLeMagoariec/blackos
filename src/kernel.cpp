@@ -17,13 +17,13 @@ static void irq_keyboard(Registers* regs) {
     kb_handle_scancode(i686_IRQ_GetBuffer());
 }
 
-static void list_root(DISK* disk) {
+static void list_root() {
     printf("Available files:\n");
-    FAT_File* root = FAT_Open(disk, "/");
+    FAT_File* root = FAT_Open("/");
     if (!root) return;
 
     FAT_DirectoryEntry entry;
-    while (FAT_ReadEntry(disk, root, &entry)) {
+    while (FAT_ReadEntry(root, &entry)) {
         if (entry.Name[0] == 0x00) break;
         if ((uint8_t)entry.Name[0] == 0xE5) continue;
         if ((entry.Attributes & FAT_ATTRIBUTE_LFN) == FAT_ATTRIBUTE_LFN) continue;
@@ -59,7 +59,7 @@ void kernel_main(uint32_t magic, struct multiboot_info* mbi) {
     vga_initialize();
     printf("ATA/FAT initialization complete\n");
 
-    list_root(&disk);
+    list_root();
 
     kb_init();
     i686_IRQ_RegisterHandler(1, irq_keyboard);

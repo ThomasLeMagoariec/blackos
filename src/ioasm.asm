@@ -22,6 +22,14 @@ i686_inw:
     in ax, dx
     ret
 
+global i686_outw
+i686_outw:
+    [bits 32]
+    mov dx, [esp + 4]
+    mov ax, [esp + 8]
+    out dx, ax
+    ret
+
 global i686_Panic
 i686_Panic:
     cli

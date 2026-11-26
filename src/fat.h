@@ -98,12 +98,15 @@ enum FAT_Attributes
 };
 
 bool FAT_intialize(DISK* disk);
-FAT_File *FAT_OpenEntry(DISK *disk, FAT_DirectoryEntry *entry);
-FAT_File *FAT_Open(DISK *disk, const char *path);
-uint32_t FAT_Read(DISK* disk, FAT_File *file, uint32_t byteCount, void *out);
-bool FAT_ReadEntry(DISK* disk, FAT_File *file, FAT_DirectoryEntry *entryOut);
+FAT_File *FAT_OpenEntry(FAT_DirectoryEntry *entry);
+FAT_File *FAT_Open(const char *path);
+uint32_t FAT_Read(FAT_File *file, uint32_t byteCount, void *out);
+bool FAT_ReadEntry(FAT_File *file, FAT_DirectoryEntry *entryOut);
 void FAT_Close(FAT_File *file);
-bool FAT_FindFile(DISK *disk, FAT_File *file, const char *name, FAT_DirectoryEntry *entryOut);
+bool FAT_FindFile(FAT_File *file, const char *name, FAT_DirectoryEntry *entryOut);
+
+bool fs_read_block(uint32_t lba, uint16_t count, void *out);
+bool fs_write_block(uint32_t lba, uint16_t count, const void *in);
 
 
 #ifdef __cplusplus

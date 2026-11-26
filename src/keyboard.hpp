@@ -15,6 +15,7 @@
 
 
 #define MAX_KB_SIZE 256
+#define MAX_KB_HANDLERS 8
 
 typedef void (*kb_event)(uint8_t);
 
@@ -26,7 +27,7 @@ typedef struct {
     uint8_t bufferPos;
 
     uint8_t numHandlers;
-    kb_event* handlers;
+    kb_event handlers[MAX_KB_HANDLERS];
 } kb_ctx;
 
 void kb_init();

@@ -17,6 +17,7 @@ char* strdup(char *src);
 const char* strchr(const char *str, char chr);
 char *strcpy(char *dst, const char *src);
 int strlen(char *str);
+int isalpha(char c);
 
 void* malloc(uint32_t blocks);
 void free(void* ptr);

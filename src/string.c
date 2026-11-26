@@ -23,18 +23,12 @@ void* memcpy( void* destination, const void* source, size_t size ) {
     return destination;
 }
 
-void* memset(void *ptr, int c, size_t n)
+void *memset(void *ptr, int c, size_t n)
 {
-	int i;
-
-	i = 0;
-	while (i < n)
-	{
-		((int*)ptr)[i] = c;
-		i++;
-	}
-
-	return ptr;
+    unsigned char *bytes = ptr;
+    for (size_t i = 0; i < n; i++)
+        bytes[i] = (unsigned char)c;
+    return ptr;
 }
 
 int strcmp(const char* s1, const char* s2)
@@ -149,4 +143,8 @@ int strlen(char *str)
 		i++;
 
 	return (i);
+}
+
+int isalpha(char c) {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }

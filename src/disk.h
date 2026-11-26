@@ -21,6 +21,7 @@ typedef struct {
 
 bool DISK_initialize(DISK* disk, uint8_t driveNumber);
 bool DISK_ReadSectors(DISK* disk, uint32_t lba, uint16_t sectors, void *out);
+bool DISK_WriteSectors(DISK* disk, uint32_t lba, uint16_t sectors, const void *in);
 
 #ifdef __cplusplus
 }

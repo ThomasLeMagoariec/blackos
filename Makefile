@@ -69,9 +69,12 @@ $(ISO): $(KERNEL_BIN)
 	'}' > $(GRUB_DIR)/grub.cfg
 	grub-mkrescue -o $(ISO) $(ISO_DIR)
 
-$(DISK_IMAGE):
+DISK_FILES := $(wildcard files/*)
+
+$(DISK_IMAGE): $(DISK_FILES)
 	dd if=/dev/zero of=$(DISK_IMAGE) bs=1M count=16
 	mkfs.fat -F 12 $(DISK_IMAGE)
+	$(if $(DISK_FILES),mcopy -i $(DISK_IMAGE) $(DISK_FILES) ::)
 
 run: $(ISO) $(DISK_IMAGE)
 	qemu-system-i386 \

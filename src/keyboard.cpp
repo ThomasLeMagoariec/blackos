@@ -52,11 +52,7 @@ static const char keymap_qwerty_shift[128] = {
 void kb_init() {
     g_ctx.shift_pressed = false;
     g_ctx.enabled = true;
-
-    // event handlers
     g_ctx.numHandlers = 0;
-    //g_ctx.handlers = (kb_event*)malloc(sizeof(kb_event));
-    g_ctx.handlers = NULL;
 }
 
 char kb_map_scancode(uint8_t scancode) {
@@ -104,15 +100,11 @@ uint8_t kb_state() {
 }
 
 void register_kbevent(kb_event event) {
-    int num = g_ctx.numHandlers == 0 ? 1 : g_ctx.numHandlers;
-
-    g_ctx.handlers = (kb_event*)realloc(g_ctx.handlers, sizeof(kb_event) * num);
-    g_ctx.handlers[g_ctx.numHandlers] = event;
-    g_ctx.numHandlers++;
+    if (g_ctx.numHandlers >= MAX_KB_HANDLERS) return;
+    g_ctx.handlers[g_ctx.numHandlers++] = event;
 }
 
 void kb_main_event(uint8_t scancode) {
-
 
     mapped = false;
 
@@ -139,7 +131,6 @@ void kb_main_event(uint8_t scancode) {
 }
 
 void kb_handle_scancode(uint8_t scancode) {
-
     for (int i = 0; i < g_ctx.numHandlers; i++) {
         g_ctx.handlers[i](scancode);
     }

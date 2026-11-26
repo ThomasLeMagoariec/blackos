@@ -1,0 +1,4 @@
+Hello from blackos!
+
+If you can read this, FAT12 reads are working end-to-end:
+boot -> ATA PIO -> FAT -> shell cat.

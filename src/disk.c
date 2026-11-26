@@ -89,6 +89,36 @@ static bool ata_read_lba28(uint32_t lba, uint8_t count, uint16_t *out)
 	return true;
 }
 
+static bool ata_write_lba28(uint32_t lba, uint8_t count, const uint16_t *in)
+{
+	if (!ata_wait(ATA_STATUS_BSY, 0))
+		return false;
+
+	ata_outb(ATA_REG_DRIVE, 0xE0 | ((lba >> 24) & 0x0F));
+	ata_outb(ATA_REG_SECTOR_COUNT, count);
+	ata_outb(ATA_REG_LBA_LOW, (uint8_t)lba);
+	ata_outb(ATA_REG_LBA_MID, (uint8_t)(lba >> 8));
+	ata_outb(ATA_REG_LBA_HIGH, (uint8_t)(lba >> 16));
+	ata_outb(ATA_REG_COMMAND, 0x30); /* WRITE SECTORS */
+	ata_400ns_delay();
+
+	for (uint8_t sector = 0; sector < count; ++sector)
+	{
+		if (!ata_wait(ATA_STATUS_BSY | ATA_STATUS_DRQ,
+			      ATA_STATUS_DRQ))
+			return false;
+
+		for (uint16_t word = 0; word < 256; ++word)
+			i686_outw(ATA_REG_DATA, in[sector * 256 + word]);
+	}
+
+	ata_outb(ATA_REG_COMMAND, 0xE7); /* CACHE FLUSH */
+	if (!ata_wait(ATA_STATUS_BSY, 0))
+		return false;
+
+	return true;
+}
+
 
 bool DISK_initialize(DISK* disk, uint8_t driveNumber)
 {
@@ -140,6 +170,32 @@ bool DISK_ReadSectors(DISK* disk, uint32_t lba, uint16_t sectors, void *out)
 
 		for (int attempt = 0; attempt < 3 && !success; ++attempt)
 			success = ata_read_lba28(lba, count, (uint16_t *)buffer);
+
+		if (!success)
+		{
+			return false;
+		}
+
+		lba += count;
+		sectors -= count;
+		buffer += (uint32_t)count * 512;
+	}
+
+	return true;
+}
+
+bool DISK_WriteSectors(DISK* disk, uint32_t lba, uint16_t sectors, const void *in)
+{
+	const uint8_t *buffer = (const uint8_t *)in;
+	i686_disableInterrupts();
+
+	while (sectors != 0)
+	{
+		uint8_t count = sectors > 127 ? 127 : sectors;
+		bool success = false;
+
+		for (int attempt = 0; attempt < 3 && !success; ++attempt)
+			success = ata_write_lba28(lba, count, (const uint16_t *)buffer);
 
 		if (!success)
 		{
